@@ -16,6 +16,10 @@ WORKDIR /data
 USER betterkv
 EXPOSE 6379
 VOLUME ["/data"]
+# Tool-free liveness: check that port 6379 (0x18EB) is bound in /proc/net/tcp.
+# No nc/redis-cli needed. Compose may override this.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
+  CMD grep -qi ':18EB' /proc/net/tcp 2>/dev/null || grep -qi ':18EB' /proc/net/tcp6 2>/dev/null || exit 1
 ENTRYPOINT ["betterkv-server"]
 # Default flags; the homelab compose overrides this with the config file path
 # (/etc/betterkv/betterkv.conf).
