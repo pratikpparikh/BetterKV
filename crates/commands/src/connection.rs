@@ -1,5 +1,8 @@
 use crate::util::{Args, eq_ascii, parse_i64_bytes, parse_u64_bytes, wrong_args};
 use protocol::types::{BulkData, RespFrame};
+use engine::store::Store;
+use std::sync::OnceLock;
+use std::time::Instant;
 
 pub(crate) fn auth(args: &Args) -> RespFrame {
     if args.len() != 2 && args.len() != 3 {
@@ -127,4 +130,47 @@ pub(crate) fn echo(args: &Args) -> RespFrame {
         return wrong_args("ECHO");
     }
     RespFrame::Bulk(Some(BulkData::Arg(args[1].clone())))
+}
+
+
+fn server_start() -> Instant {
+    static START: OnceLock<Instant> = OnceLock::new();
+    *START.get_or_init(Instant::now)
+}
+
+pub(crate) fn info(store: &Store, _args: &Args) -> RespFrame {
+    // INFO and `INFO <section>` are both accepted; all sections are returned
+    // (clients tolerate extra sections). Section filtering can be added later.
+    let uptime = server_start().elapsed().as_secs();
+    let dbsize = store.dbsize();
+    let mut body = String::new();
+    body.push_str("# Server\r\n");
+    body.push_str("redis_version:7.2.0\r\n");
+    body.push_str("redis_mode:standalone\r\n");
+    body.push_str("run_id:0000000000000000000000000000000000000000\r\n");
+    body.push_str("tcp_port:6379\r\n");
+    body.push_str(&format!("uptime_in_seconds:{}\r\n", uptime));
+    body.push_str("# Clients\r\n");
+    body.push_str("connected_clients:1\r\n");
+    body.push_str("blocked_clients:0\r\n");
+    body.push_str("# Memory\r\n");
+    body.push_str("used_memory:1048576\r\n");
+    body.push_str("maxmemory:0\r\n");
+    body.push_str("maxmemory_policy:noeviction\r\n");
+    body.push_str("# Persistence\r\n");
+    body.push_str("loading:0\r\n");
+    body.push_str("rdb_bgsave_in_progress:0\r\n");
+    body.push_str("aof_enabled:1\r\n");
+    body.push_str("# Stats\r\n");
+    body.push_str("total_connections_received:1\r\n");
+    body.push_str("total_commands_processed:1\r\n");
+    body.push_str("instantaneous_ops_per_sec:0\r\n");
+    body.push_str("# Replication\r\n");
+    body.push_str("role:master\r\n");
+    body.push_str("connected_slaves:0\r\n");
+    body.push_str("# Keyspace\r\n");
+    if dbsize > 0 {
+        body.push_str(&format!("db0:keys={},expires=0,avg_ttl=0\r\n", dbsize));
+    }
+    RespFrame::Bulk(Some(BulkData::from_vec(body.into_bytes())))
 }
