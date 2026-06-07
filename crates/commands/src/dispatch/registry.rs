@@ -325,6 +325,22 @@ macro_rules! with_command_registry {
                 }
                 b'i' => {
                     {
+                        variant: Info,
+                        bytes: b"INFO",
+                        dispatch: [connection::info; store],
+                        supported: true,
+                        group: "server",
+                        shape: (-1, 0, 0, 0),
+                        readonly: true,
+                        write: false,
+                        auth: some {
+                            categories: &[AclCategory::Slow, AclCategory::Dangerous],
+                            keys: KeyExtraction::None,
+                            channels: ChannelExtraction::None,
+                        },
+                        notify: none,
+                    }
+                    {
                         variant: Incr,
                         bytes: b"INCR",
                         dispatch: [string::incr; store],
